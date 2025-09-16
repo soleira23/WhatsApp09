@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <title>WhatsApp a Tabla Limpia</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <style>
+    body { font-family: Arial, sans-serif; padding: 20px; max-width: 900px; margin: auto; }
+    textarea { width: 100%; height: 150px; font-size: 16px; margin-bottom: 10px; }
+    button { padding: 10px 20px; font-size: 16px; margin-right: 10px; margin-bottom: 20px; }
+    table { border-collapse: collapse; width: 100%; margin-top: 10px; }
+    th, td { border: 1px solid #444; padding: 8px; text-align: left; }
+    #tabla { transition: all 0.3s ease-in-out; }
+
+    @media print {
+      body * { visibility: hidden; }
+      #tabla, #tabla * { visibility: visible; }
+      #tabla { position: absolute; top: 0; left: 0; width: 100%; }
+    }
+  </style>
+</head>
+<body>
+
+<h2>📩 Pega tu mensaje de WhatsApp (una línea por campo)</h2>
+<textarea id="mensaje" placeholder="* NOMBRES: Juan&#10;* Promotor(as): María&#10;* Edad: 32"></textarea>
+<button onclick="agregarRegistro()">Agregar a la tabla</button>
+<button onclick="window.print()">🖨️ Imprimir solo la tabla</button>
+
+<div id="tabla"></div>
+
+<script>
+let encabezados = [];
+let registros = [];
+
+// Diccionario de equivalencias
+const equivalencias = {
+  'nombre': 'nombre',
+  'nombres': 'nombre',
+  'apellido': 'apellido',
+  'apellidos': 'apellido',
+  'promotor': 'promotor',
+  'promotores': 'promotor',
+  'promotoras': 'promotor',
+  'promotoras(es)': 'promotor',
+  'promotoras(os)': 'promotor',
+  'promotoras(as)': 'promotor',
+  'promotor(es)': 'promotor',
+  'promotor(as)': 'promotor'
+};
+
+// Función para normalizar claves
+function normalizarClave(clave) {
+  const base = clave.toLowerCase()
+    .normalize("NFD").replace(/[\u0300-\u036f]/g, '') // quita tildes
+    .replace(/[\(\)\[\]\{\}]/g, '') // quita paréntesis y corchetes
+    .replace(/[^a-z0-9]/g, '') // quita símbolos y espacios
+    .trim();
+
+  return equivalencias[base] || base;
+}
+
+function agregarRegistro() {
+  const lineas = document.getElementById('mensaje').value
+    .split('\n')
+    .map(l => l.replace(/\*/g, '').trim())
+    .filter(l => l);
+
+  const registro = {};
+  lineas.forEach(linea => {
+    const [claveOriginal, valor] = linea.split(':').map(s => s.trim());
+    if (claveOriginal && valor) {
+      const clave = normalizarClave(claveOriginal);
+      registro[clave] = valor;
+      if (!encabezados.includes(clave)) encabezados.push(clave);
+    }
+  });
+
+  if (Object.keys(registro).length > 0) {
+    const registroCompleto = {};
+    encabezados.forEach(clave => {
+      registroCompleto[clave] = registro[clave] || '';
+    });
+    registros.push(registroCompleto);
+    document.getElementById('mensaje').value = '';
+    renderizarTabla();
+  }
+}
+
+function renderizarTabla() {
+  let html = '<table><tr>' + encabezados.map(c => `<th>${c.charAt(0).toUpperCase() + c.slice(1)}</th>`).join('') + '</tr>';
+
+  registros.forEach(reg => {
+    html += '<tr>' + encabezados.map(c => `<td>${reg[c]}</td>`).join('') + '</tr>';
+  });
+
+  html += '</table>';
+  document.getElementById('tabla').innerHTML = html;
+}
+</script>
+
+</body>
+</html>
